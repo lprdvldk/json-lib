@@ -33,7 +33,7 @@ Node& Builder::AddValue(Node node) {
     return ref;
 }
 
-Builder& Builder::Key(std::string key) {
+KeyItemContext Builder::Key(std::string key) {
     if (nodes_stack_.empty()) {
         throw std::logic_error("Key() called on an already completed object"s);
     }
@@ -46,7 +46,7 @@ Builder& Builder::Key(std::string key) {
     Dict& dict = std::get<Dict>(top->GetValue());
     Node& value_slot = dict[std::move(key)];
     nodes_stack_.push_back(&value_slot);
-    return *this;
+    return KeyItemContext(*this);
 }
 
 Builder& Builder::Value(Node::Value value) {
@@ -59,16 +59,16 @@ Builder& Builder::Value(Node::Value value) {
     return *this;
 }
 
-Builder& Builder::StartDict() {
+DictItemContext Builder::StartDict() {
     Node& ref = AddValue(Node(Dict{}));
     nodes_stack_.push_back(&ref);
-    return *this;
+    return DictItemContext(*this);
 }
 
-Builder& Builder::StartArray() {
+ArrayItemContext Builder::StartArray() {
     Node& ref = AddValue(Node(Array{}));
     nodes_stack_.push_back(&ref);
-    return *this;
+    return ArrayItemContext(*this);
 }
 
 Builder& Builder::EndDict() {
@@ -104,6 +104,44 @@ Node Builder::Build() {
         throw std::logic_error("Build() called while the object is not complete"s);
     }
     return root_;
+}
+
+
+KeyItemContext DictItemContext::Key(std::string key) {
+    return builder_.Key(std::move(key));
+}
+
+Builder& DictItemContext::EndDict() {
+    return builder_.EndDict();
+}
+
+
+DictItemContext KeyItemContext::Value(Node::Value value) {
+    return DictItemContext(builder_.Value(std::move(value)));
+}
+
+DictItemContext KeyItemContext::StartDict() {
+    return builder_.StartDict();
+}
+
+ArrayItemContext KeyItemContext::StartArray() {
+    return builder_.StartArray();
+}
+
+ArrayItemContext ArrayItemContext::Value(Node::Value value) {
+    return ArrayItemContext(builder_.Value(std::move(value)));
+}
+
+DictItemContext ArrayItemContext::StartDict() {
+    return builder_.StartDict();
+}
+
+ArrayItemContext ArrayItemContext::StartArray() {
+    return builder_.StartArray();
+}
+
+Builder& ArrayItemContext::EndArray() {
+    return builder_.EndArray();
 }
 
 }  // namespace json
